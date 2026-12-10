@@ -18,6 +18,7 @@ ap.add_argument('--layout', default=os.path.join(HERE, 'layout.json'), help='lay
 ap.add_argument('--thickness', type=float, default=1.0, help='sheet thickness in mm')
 ap.add_argument('--mount', type=float, default=10.5, help='centre mounting hole diameter (M10 lamp nipple: 10.5)')
 ap.add_argument('--led', type=float, default=6.3, help='LED hole diameter (5 mm LED in plastic clip: 6.3)')
+ap.add_argument('--stock', default='300x300', help='cut-file canvas (stock sheet) size in mm, WxH; the skin is centred on it')
 ap.add_argument('--out', default=os.path.join(HERE, 'skin-template'), help='output path without extension')
 a = ap.parse_args()
 
@@ -83,6 +84,14 @@ for sid, t, u, z, rot, node in SCREENS:
     lx, ly = cx - ux * (a.mount / 2 + 4.2), cy - uy * (a.mount / 2 + 4.2)
     o.append(f'<text x="{lx:.2f}" y="{ly:.2f}" font-size="4" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="{col}">{sid}</text>')
     o.append(f'<text x="{lx:.2f}" y="{ly + 3.6:.2f}" font-size="1.7" text-anchor="middle" fill="#333">{label} · {rot:+d}° · N{node}</text>')
+# LED chain: the wiring order (L0 first), which layout.json keeps; data enters L0 from the nearer slot edge
+if LEDS:
+    edge_x = ox - sheet_w / 2 if LEDS[0][0] < 0 else ox + sheet_w / 2
+    pts = [(edge_x, Y(LEDS[0][1]))] + [(X(u), Y(z)) for u, z in LEDS]
+    o.append(f'<polyline points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in pts)}" fill="none" stroke="#c0392b" '
+             f'stroke-width="0.25" stroke-dasharray="0.8 1.2" stroke-opacity="0.6"/>')
+    o.append(f'<text x="{(edge_x + X(LEDS[0][0])) / 2:.2f}" y="{Y(LEDS[0][1]) - 1.2:.2f}" font-size="1.8" '
+             f'text-anchor="middle" fill="#c0392b">LED DATA IN</text>')
 # LEDs
 for i, (u, z) in enumerate(LEDS):
     x, y = X(u), Y(z)
@@ -99,13 +108,36 @@ o.append(f'<text x="9" y="{oy+25}" font-size="2.4" text-anchor="middle" transfor
 o.append(f'<text x="{PW-20}" y="{sy-2}" font-size="3.6" font-weight="700" text-anchor="end">SIGNAL COLUMN · SKIN TEMPLATE · 1:1</text>')
 o.append(f'<text x="{PW-20}" y="{sy+2.5}" font-size="2.2" text-anchor="end" fill="#333">Outside face · sheet {a.thickness:g} mm · flat {sheet_w:.1f} × {H:g} mm · '
          f'mount Ø{a.mount:g} · LED Ø{a.led:g} · Ø{2*R:g} mm column</text>')
-o.append(f'<text x="{PW-20}" y="{sy+5.8}" font-size="2.2" text-anchor="end" fill="#333">Print at 100% / Actual size. Dashed = module board, tinted = visible glass, arrow = top of screen.</text>')
+o.append(f'<text x="{PW-20}" y="{sy+5.8}" font-size="2.2" text-anchor="end" fill="#333">Print at 100% / Actual size. Dashed = module board, tinted = visible glass, arrow = top of screen, red dots = LED wiring order L0 → L{len(LEDS) - 1}.</text>')
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{PW}mm" height="{PH}mm" viewBox="0 0 {PW} {PH}" '
        f'font-family="Helvetica, Arial, sans-serif">\n<rect width="{PW}" height="{PH}" fill="#fff"/>\n' + '\n'.join(o) + '\n</svg>\n')
 open(a.out + '.svg', 'w').write(svg)
 open(a.out + '.html', 'w').write('<!doctype html><meta charset="utf-8"><style>@page{size:297mm 210mm;margin:0}'
                                   'html,body{margin:0}svg{display:block}</style>' + svg)
+
+# cut file: the flat sheet centred on the stock sheet, 1 unit = 1 mm.
+# Red hairline = cut through, blue = score/etch (front-centre ticks, inside the end-cap channel).
+CUT, SCORE = 'stroke="#ff0000" stroke-width="0.1" fill="none"', 'stroke="#0000ff" stroke-width="0.1" fill="none"'
+SW, SH = (float(v) for v in a.stock.lower().split('x'))
+if sheet_w > SW or H > SH:
+    raise SystemExit(f'skin {sheet_w:.1f} x {H:g} mm does not fit on {a.stock} mm stock')
+x0, y0 = (SW - sheet_w) / 2, (SH - H) / 2         # skin's top-left corner on the stock
+cx0 = x0 + sheet_w / 2                            # front centre
+CX = lambda u: cx0 + u * k
+CY = lambda z: y0 + H - z
+c = [f'<rect x="{x0:.3f}" y="{y0:.3f}" width="{sheet_w:.3f}" height="{H:g}" {CUT}/>']
+c += [f'<circle cx="{CX(u):.3f}" cy="{CY(z):.3f}" r="{a.mount/2:.3f}" {CUT}/>' for _, _, u, z, _, _ in SCREENS]
+c += [f'<circle cx="{CX(u):.3f}" cy="{CY(z):.3f}" r="{a.led/2:.3f}" {CUT}/>' for u, z in LEDS]
+tick = 3                                          # < 5 mm channel depth, so the caps hide it
+score = [f'<line x1="{cx0:.3f}" y1="{y0:.3f}" x2="{cx0:.3f}" y2="{y0 + tick:.3f}" {SCORE}/>',
+         f'<line x1="{cx0:.3f}" y1="{y0 + H - tick:.3f}" x2="{cx0:.3f}" y2="{y0 + H:.3f}" {SCORE}/>']
+cut_svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SW:g}mm" height="{SH:g}mm" viewBox="0 0 {SW:g} {SH:g}">\n'
+           f'<!-- Signal Column skin, 1:1 mm, seen from the OUTSIDE face. Sheet {a.thickness:g} mm, '
+           f'{len(SCREENS)} x mount Ø{a.mount:g} (M10 nipple), {len(LEDS)} x LED Ø{a.led:g}. '
+           f'Centred on {SW:g} x {SH:g} mm stock. Red = cut, blue = score on the outside face (front centre). -->\n'
+           f'<g id="cut">\n' + '\n'.join(c) + '\n</g>\n<g id="score">\n' + '\n'.join(score) + '\n</g>\n</svg>\n')
+open(os.path.join(os.path.dirname(a.out), 'skin-cut.svg'), 'w').write(cut_svg)
 
 # sanity checks
 for sid, t, u, z, rot, node in SCREENS:

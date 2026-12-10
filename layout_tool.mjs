@@ -4,10 +4,15 @@
 //   node layout_tool.mjs check                 report gaps between boards, edges and LEDs
 //   node layout_tool.mjs pack [options]        re-pack screens (positions + tilt), then re-place LEDs
 //   node layout_tool.mjs leds [options]        re-place LEDs only
+//   node layout_tool.mjs chain                 re-order the LEDs (without moving them) into wiring order
 //
 // pack options:  --min-tilt 12  --max-tilt 22  --iters 70000  --seeds 4  --hole-weight 0.8  --keep-leds
 // leds options:  --count <current>  --clearance 4  --spacing 16
 // common:        --file layout.json  --out <same as --file>  --edge 3   (mm kept clear at top and bottom)
+//
+// LEDs are always written in chain order: the order they're wired, data-out to data-in, so
+// LED i in layout.json is LED i in the firmware. The chain is a short path starting near a
+// back-slot edge, where the spine is.
 //
 // Packing is simulated annealing. It maximises the smallest gap between boards while
 // penalising large empty patches. Each screen keeps the direction of its current tilt;
@@ -82,7 +87,38 @@ function placeLeds(screens, count, clearance, spacing) {
     if (leds.length >= count) break;
     if (leds.every(l => Math.hypot(l.u - u, l.z - z) >= spacing)) leds.push({ u: Math.round(u), z: Math.round(z) });
   }
-  return leds;
+  return chainOrder(leds);
+}
+// order LEDs into a short wiring path: try each start, nearest neighbour, then 2-opt;
+// the cost includes the lead from the nearer back-slot edge to the first LED
+const SLOT_U = Math.PI * R - L.column.back_slot_mm / 2;      // slot edges at u = ±SLOT_U
+const pathLen = (p, leds) => p.slice(1).reduce((t, j, k) => t + Math.hypot(leds[j].u - leds[p[k]].u, leds[j].z - leds[p[k]].z), 0);
+const leadLen = l => SLOT_U - Math.abs(l.u);
+function chainOrder(leds) {
+  const n = leds.length;
+  if (n < 2) return leds;
+  const dist = (a, b) => Math.hypot(leds[a].u - leds[b].u, leds[a].z - leds[b].z);
+  let best = null;
+  for (let start = 0; start < n; start++) {
+    let p = [start];
+    const rest = new Set(leds.keys()); rest.delete(start);
+    while (rest.size) {
+      let nx = null;
+      for (const j of rest) if (nx === null || dist(p.at(-1), j) < dist(p.at(-1), nx)) nx = j;
+      p.push(nx); rest.delete(nx);
+    }
+    for (let improved = true; improved;) {
+      improved = false;
+      for (let i = 1; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
+        const q = [...p.slice(0, i), ...p.slice(i, j + 1).reverse(), ...p.slice(j + 1)];
+        if (pathLen(q, leds) < pathLen(p, leds) - 1e-9) { p = q; improved = true; }
+      }
+    }
+    if (leadLen(leds[p.at(-1)]) < leadLen(leds[p[0]])) p.reverse();
+    const cost = pathLen(p, leds) + leadLen(leds[p[0]]);
+    if (!best || cost < best.cost) best = { cost, p };
+  }
+  return best.p.map(i => leds[i]);
 }
 
 // ---------- packing ----------
@@ -152,7 +188,40 @@ function report(screens, leds) {
     const d = Math.min(...screens.map(s => sdf(s, l.u, l.z)));
     if (d < 3) console.log(`!! LED ${i} at (${l.u}, ${l.z}) is ${d.toFixed(1)} mm from a board`);
   });
+  if (leds.length) {
+    const len = pathLen([...leds.keys()], leds), ideal = chainOrder(leds), idealLen = pathLen([...ideal.keys()], ideal);
+    console.log(`LED chain (in file order): ${len.toFixed(0)} mm on the surface, plus ${leadLen(leds[0]).toFixed(0)} mm from the slot edge`);
+    // inside the skin, each screen centre has an M10 nut + washer (~Ø20): wires go round them
+    const segDist = (p, a, b) => { const dx = b.u - a.u, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.u - a.u) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(p.u - a.u - t * dx, p.z - a.z - t * dz); };
+    for (let k = 0; k + 1 < leds.length; k++) for (const sc of screens) {
+      const d = segDist(sc, leds[k], leds[k + 1]);
+      if (d < 12) console.log(`   LED wire L${k}→L${k + 1} passes ${d.toFixed(0)} mm from screen ${sc.id}'s centre: route it round the nut inside`);
+    }
+    if (len > idealLen + 1) console.log(`!! A shorter wiring order exists (${idealLen.toFixed(0)} mm): run \`node layout_tool.mjs chain\``);
+  }
+  checkPins(screens);
   console.log(`${screens.length} screens, ${leds.length} LEDs`);
+}
+// controller pins: no pin used twice, none reserved, enough CS pins for every screen
+function checkPins(screens) {
+  const C = L.controllers;
+  if (!C) return;
+  const used = Object.entries(C.pins).flatMap(([k, v]) => Array.isArray(v) ? v.map((p, i) => [`${k}${i + 1}`, p]) : [[k, v]]);
+  const byPin = {};
+  for (const [name, p] of used) (byPin[p] ??= []).push(name);
+  let ok = true;
+  for (const [p, names] of Object.entries(byPin)) {
+    if (names.length > 1) { console.log(`!! GPIO ${p} is used for ${names.join(' and ')}`); ok = false; }
+    if (C.reserved[p]) { console.log(`!! GPIO ${p} (${names.join(', ')}) is reserved: ${C.reserved[p]}`); ok = false; }
+  }
+  for (const s of screens) if (!(s.cs >= 1 && s.cs <= C.pins.cs.length)) { console.log(`!! Screen ${s.id} uses cs ${s.cs}, but only ${C.pins.cs.length} CS pins are defined`); ok = false; }
+  const nodes = [...new Set(screens.map(s => s.node))].sort();
+  for (const n of nodes) {
+    const cs = screens.filter(s => s.node === n).map(s => s.cs);
+    if (new Set(cs).size !== cs.length) { console.log(`!! Node ${n} has two screens on the same cs`); ok = false; }
+  }
+  if (ok) console.log(`Pins OK: ${used.length} GPIOs per board, none reserved or doubled (${C.status})`);
 }
 function write(layout) {
   const row = o => '{ ' + Object.entries(o).map(([k, v]) => `"${k}": ${JSON.stringify(v)}`).join(', ') + ' }';
@@ -178,6 +247,10 @@ if (cmd === 'check') {
 } else if (cmd === 'leds') {
   const leds = placeLeds(L.screens, +opt('count', L.leds.length), +opt('clearance', 4), +opt('spacing', 16));
   if (leds.length < +opt('count', L.leds.length)) console.log(`Only found room for ${leds.length} LEDs.`);
+  report(L.screens, leds);
+  write({ ...L, leds });
+} else if (cmd === 'chain') {
+  const leds = chainOrder(L.leds);
   report(L.screens, leds);
   write({ ...L, leds });
 } else {
