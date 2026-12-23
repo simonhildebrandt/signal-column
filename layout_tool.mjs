@@ -34,23 +34,33 @@ const MOD = L.modules;
 // ---------- geometry (u, z in mm on the unwrapped surface) ----------
 const isRound = s => !!MOD[s.module].round;
 const size = s => MOD[s.module].board_mm;
-function corners(s) {
-  const [w, h] = size(s), a = s.rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
-  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => [s.u + x * c - y * n, s.z + x * n + y * c]);
+// A board is one or more parts: a rectangle, or a disc plus an optional tab (round modules
+// with "tab_mm": [width, length past the disc], on the board's bottom edge, opposite "up").
+// A part is { u, z, rot, w, h } or { u, z, r }.
+function parts(s) {
+  if (!isRound(s)) { const [w, h] = size(s); return [{ u: s.u, z: s.z, rot: s.rot, w, h }]; }
+  const r = size(s)[0] / 2, out = [{ u: s.u, z: s.z, r }], tab = MOD[s.module].tab_mm;
+  if (tab) {
+    const [w, len] = tab, d = (r + len) / 2, a = s.rot * Math.PI / 180;
+    out.push({ u: s.u + d * Math.sin(a), z: s.z - d * Math.cos(a), rot: s.rot, w, h: r + len });
+  }
+  return out;
 }
-// signed distance from a point to a board (negative inside)
-function sdf(s, pu, pz) {
-  if (isRound(s)) return Math.hypot(pu - s.u, pz - s.z) - size(s)[0] / 2;
-  const [w, h] = size(s), a = -s.rot * Math.PI / 180, du = pu - s.u, dz = pz - s.z;
+function corners(p) {
+  const { w, h } = p, a = p.rot * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => [p.u + x * c - y * n, p.z + x * n + y * c]);
+}
+function partSdf(p, pu, pz) {
+  if (p.r !== undefined) return Math.hypot(pu - p.u, pz - p.z) - p.r;
+  const a = -p.rot * Math.PI / 180, du = pu - p.u, dz = pz - p.z;
   const lx = du * Math.cos(a) - dz * Math.sin(a), ly = du * Math.sin(a) + dz * Math.cos(a);
-  const qx = Math.abs(lx) - w / 2, qy = Math.abs(ly) - h / 2;
+  const qx = Math.abs(lx) - p.w / 2, qy = Math.abs(ly) - p.h / 2;
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
 }
-// gap between two boards (negative = overlapping by roughly that much)
-function pairGap(a, b) {
-  if (isRound(a) && isRound(b)) return Math.hypot(a.u - b.u, a.z - b.z) - size(a)[0] / 2 - size(b)[0] / 2;
-  if (isRound(a)) return sdf(b, a.u, a.z) - size(a)[0] / 2;
-  if (isRound(b)) return sdf(a, b.u, b.z) - size(b)[0] / 2;
+function partGap(a, b) {
+  if (a.r !== undefined && b.r !== undefined) return Math.hypot(a.u - b.u, a.z - b.z) - a.r - b.r;
+  if (a.r !== undefined) return partSdf(b, a.u, a.z) - a.r;
+  if (b.r !== undefined) return partSdf(a, b.u, b.z) - b.r;
   const p = corners(a), q = corners(b);
   let sep = -Infinity;
   for (const P of [p, q]) for (let i = 0; i < 4; i++) {
@@ -60,15 +70,25 @@ function pairGap(a, b) {
   }
   if (sep <= 0) return sep;
   let d = Infinity;
-  for (const v of p) d = Math.min(d, sdf(b, ...v));
-  for (const v of q) d = Math.min(d, sdf(a, ...v));
+  for (const v of p) d = Math.min(d, partSdf(b, ...v));
+  for (const v of q) d = Math.min(d, partSdf(a, ...v));
+  return d;
+}
+// signed distance from a point to a board (negative inside)
+const sdf = (s, pu, pz) => Math.min(...parts(s).map(p => partSdf(p, pu, pz)));
+// gap between two boards (negative = overlapping by roughly that much)
+function pairGap(a, b) {
+  let d = Infinity;
+  for (const p of parts(a)) for (const q of parts(b)) d = Math.min(d, partGap(p, q));
   return d;
 }
 // distance from a board to the edges of the usable area
 function edgeGap(s) {
-  if (isRound(s)) { const r = size(s)[0] / 2; return Math.min(s.u + HU - r, HU - s.u - r, s.z - EDGE - r, H - EDGE - s.z - r); }
   let d = Infinity;
-  for (const [u, z] of corners(s)) d = Math.min(d, u + HU, HU - u, z - EDGE, H - EDGE - z);
+  for (const p of parts(s)) {
+    if (p.r !== undefined) d = Math.min(d, p.u + HU - p.r, HU - p.u - p.r, p.z - EDGE - p.r, H - EDGE - p.z - p.r);
+    else for (const [u, z] of corners(p)) d = Math.min(d, u + HU, HU - u, z - EDGE, H - EDGE - z);
+  }
   return d;
 }
 const areaEdge = (u, z) => Math.min(u + HU, HU - u, z - EDGE, H - EDGE - z);

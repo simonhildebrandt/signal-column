@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+# generated before every build from ../layout.json
+include/layout_pins.h

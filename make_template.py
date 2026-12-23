@@ -30,6 +30,7 @@ TYPES = {k: (tuple(m['board_mm']), tuple(m['active_mm']),
              f'{m["name"].replace(" IPS", "")} {m["controller"]} {m["resolution"][0]}x{m["resolution"][1]}')
          for k, m in layout['modules'].items()}
 ROUND = {k for k, m in layout['modules'].items() if m.get('round')}
+TAB = {k: m['tab_mm'] for k, m in layout['modules'].items() if m.get('tab_mm')}   # round boards' pin tab: [width, length past the disc]
 SCREENS = [(s['id'], s['module'], s['u'], s['z'], s['rot'], s['node']) for s in layout['screens']]
 LEDS = [(l['u'], l['z']) for l in layout['leds']]
 NODE_COL = {1: '#1b8fa6', 2: '#c77a12', 3: '#7a4fc0', 4: '#3c8d3a', 5: '#b8325a'}
@@ -66,6 +67,10 @@ for sid, t, u, z, rot, node in SCREENS:
     cx, cy, col = X(u), Y(z), NODE_COL[node]
     if t in ROUND:
         o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{bw/2}" fill="none" stroke="{col}" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>')
+        if t in TAB:   # the pin tab, on the board's bottom edge (opposite the up arrow)
+            tw, tl = TAB[t]; r = bw / 2; yc = math.sqrt(max(r * r - tw * tw / 4, 0))
+            o.append(f'<path d="M{-tw/2:.2f} {yc:.2f} L{-tw/2:.2f} {r+tl:.2f} L{tw/2:.2f} {r+tl:.2f} L{tw/2:.2f} {yc:.2f}" '
+                     f'transform="translate({cx:.2f} {cy:.2f}) rotate({-rot})" fill="none" stroke="{col}" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>')
         o.append(f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="{aw/2}" fill="{col}" fill-opacity="0.08" stroke="{col}" stroke-width="0.15"/>')
     else:
         o.append(rect(cx, cy, bw, bh, rot, fill='none', stroke=col, stroke_width=0.3, stroke_dasharray='1.2 0.8'))

@@ -18,6 +18,7 @@ ahead of time on a computer and played back in sync across all the screens.
 | `make_caps.py` | Generates `caps-cut.svg`: laser-cut acrylic end caps (two layers each), C-spacers, the spine plate and a fit coupon. |
 | `caps-cut.svg` | The generated acrylic cut file. |
 | `controller_card.scad` | OpenSCAD sketch of the controller cards (ESP32 + SD breakout on perfboard) and a fit check of all three inside the column. |
+| `firmware/` | PlatformIO project for the ESP32-S3s: one build environment per node. Pins come from `layout.json`. |
 | `end_cap.scad` | OpenSCAD model of 3D-printed caps, the alternative to the acrylic ones. |
 | `stl/` | Exported caps, ready to send to a print service: `end_cap_bottom.stl`, `end_cap_top.stl`, `end_cap_test.stl`. |
 
@@ -34,6 +35,24 @@ wires running through it.
 
 ## Common tasks
 
+**Build and flash the firmware** (PlatformIO: `brew install platformio`, or the PlatformIO
+extension in VS Code, opening the `firmware` folder):
+
+```sh
+cd firmware
+pio run -e node1 -t upload      # build and flash node 1 over USB (node2, node3 likewise)
+pio device monitor              # serial output; Ctrl-C to quit
+```
+
+Plug into the USB-C port labelled UART or COM. If the upload doesn't start, hold BOOT, tap
+RST, release BOOT, and try again. `include/layout_pins.h` is regenerated from `layout.json`
+before every build. The sketch prints the flash and PSRAM sizes (expect 16 MB and about
+8 MB) and this node's screens and pins. Then it runs the one-screen bench test on
+`TEST_SCREEN` (in `src/main.cpp`; 0 is the node's first screen, node 1's 2.0" screen B): a 5 s
+test card (colour bars, a 1-pixel frame on the very edge, corner labels), then full-screen
+frames from PSRAM at 40, 60 and 80 MHz with fps and MB/s on the monitor. Screens are
+LovyanGFX displays sharing one SPI bus (`include/screens.h`).
+
 **Check the current layout** (gaps between boards, edge clearance, LED clearance):
 
 ```sh
@@ -41,7 +60,10 @@ node layout_tool.mjs check
 ```
 
 **Change something and re-pack**, e.g. after measuring real modules: edit `board_mm` in
-`layout.json`, then
+`layout.json`, then re-pack. `board_mm` is [across, along the glass's long side]. A round
+module's `board_mm` is its disc (glass centred on it, where the nipple goes); a pin tab
+sticking out of the disc is `"tab_mm": [width, length past the disc]`, on the board's bottom
+edge (opposite the template's up arrow). The tools treat the board as the disc plus the tab.
 
 ```sh
 node layout_tool.mjs pack                       # tilt 12–22°, 4 attempts (about a minute)
@@ -116,9 +138,8 @@ L0 from the nearer slot edge.
 - **Wire them while the skin is flat:** paint, push the LEDs into their clips, solder the
   chain on the inside face, then roll. Leave a small loop of slack in each wire, because the
   inside face gets slightly shorter when rolled. Seen from the inside, the template is mirrored.
-- **Keep wires about 10 mm clear of each screen hole,** where the M10 nut and washer go. Two
-  runs need a short detour: L2 → L3 round screen I and L4 → L5 round screen J
-  (`node layout_tool.mjs check` lists them).
+- **Keep wires about 10 mm clear of each screen hole,** where the M10 nut and washer go. The
+  current layout needs no detours (`node layout_tool.mjs check` lists any).
 - **Three wires between LEDs:** data-out → next data-in, plus 5 V and GND shared. Use 26 AWG for
   5 V and GND (12 LEDs at full white draw about 0.7 A) and 28–30 AWG for data.
 - **100 nF ceramic capacitor across 5 V and GND at every LED.** The through-hole parts have no
@@ -129,6 +150,32 @@ L0 from the nearer slot edge.
   LED's data-in leg with paint.
 - **One 3-pin connector (JST PH or XH)** where the chain meets the spine board, so the whole
   skin unplugs from the electronics. It doesn't pass through any hole, so size doesn't matter.
+
+#### Level shifter (74AHCT125, master node only)
+
+At 5 V, a WS2812 needs a data "high" above about 3.5 V, and the ESP32 only gives 3.3 V. That
+often works, but it's marginal: flicker, wrong colours, or a dead chain that varies with
+temperature and wire length. The 74AHCT125, powered from 5 V, accepts anything above about 2 V
+as high and puts out a full 0–5 V. Only node 1 (the master) drives the LEDs, so only its card
+gets one. Use the through-hole DIP-14 package on the breadboard.
+
+The chip has four buffers; use buffer 1. Pin 1 is next to the notch or dot, counting
+anticlockwise from the top:
+
+| Pin | Name | Connect to |
+|---|---|---|
+| 1 | 1OE | GND (enable is active-low: grounded = on) |
+| 2 | 1A | ESP32 GPIO 21 (`led_data` in `layout.json`) |
+| 3 | 1Y | 330 Ω resistor → L0 data-in |
+| 4, 10, 13 | 2OE, 3OE, 4OE | GND |
+| 5, 9, 12 | 2A, 3A, 4A | GND (unused inputs must not float) |
+| 6, 8, 11 | 2Y, 3Y, 4Y | nothing |
+| 7 | GND | GND |
+| 14 | VCC | 5 V, with a 100 nF capacitor to GND right at the pin |
+
+The ESP32's GND, the chip's GND and the LED chain's GND must all be joined. Without a common
+ground the data signal has no reference. Try the LEDs without the chip first on the breadboard
+if you like, but fit it in the final build.
 
 ### Skin and end disc dimensions
 
@@ -156,11 +203,15 @@ first, because styrene and aluminium spring back a little. The discs then hold i
 - Wiring per screen: 6 wires, VCC, GND, SCK, MOSI, DC, CS (in that order on the connector).
   RST and BL are tied to VCC at the screen. Only CS is per-screen; the rest is shared within
   each ESP32's group.
-- Each screen has a pigtail: a ~10 cm lead soldered to its pads (no header pins), with a JST
-  SH 1.0 mm 6-pin connector on the end. Thread the lead through the nipple *before* soldering,
-  so the connector stays on the inside. The finished screen then pushes through its Ø10.5
-  skin hole, connector first, and plugs into the matching lead from the spine board. Use
-  pre-crimped male/female pairs and label both halves with the screen letter.
+- Each screen has a pigtail: a ~10 cm lead soldered to its pads (no header pins), with a
+  1.25 mm (Molex PicoBlade-style, "Micro JST 1.25") 6-pin connector on the end: the smaller
+  female housing on the screen, the plug on the spine side. Thread the lead through the
+  nipple *before* soldering, so the connector stays on the inside. The finished screen then
+  pushes through its Ø10.5 skin hole, connector first (turn it to go through on the diagonal,
+  ~0.7 mm to spare). The housing won't pass the inside M10 nut (bore ~8.9 mm): lift the six
+  crimped pins out of the housing with a needle (photo the order first), thread the wires
+  through the washer and nut, click the pins back in, then plug into the matching lead from
+  the spine board. Use pre-crimped pairs and label both halves with the screen letter.
 
 ### Laser-cut acrylic caps and spacers (`make_caps.py`, the current plan)
 
@@ -225,6 +276,14 @@ What the model showed:
   mounted on it, because it doesn't fit between the header rows.
 - The fit is tight: about 26 mm across each card, with under 1 mm to spare between the skin
   behind and screen G in front.
+- The master card (node 1) is the one on the +x face, nearest L0, where the LED chain starts.
+  It also carries the LED parts:
+  - the 74AHCT125 and its 100 nF capacitor, under the ESP32 between its header rows near the
+    USB end: 4.5 mm tall against 8.5 mm of header, 7.5 mm in a socket (`dip_socket = 3`)
+  - the 330 Ω resistor beside it, lying flat
+  - the 3-pin JST PH LED connector on the outer face, side entry, opening towards the USB end
+    so the wire runs down the card. The clash check has at least 5 mm of spare depth there.
+  The `card` part shows the master's card.
 - **Installed, the USB ports and SD slots can't be reached.** Flash each board on the bench,
   then update over Wi-Fi (OTA) and load video over Wi-Fi, or take the card out.
 

@@ -4,7 +4,7 @@
 // strips and an Adafruit 4682 microSD breakout. Three cards are fixed to the spine with
 // standoffs. Sizes are estimates until the real boards arrive (see the parameters).
 //
-//   part = "card"    one card on its own
+//   part = "card"    one card on its own (the master's, with the 74AHCT125, resistor and LED connector)
 //   part = "column"  three cards on the spine inside the column, with the skin, caps, tie rod,
 //                    power board, and each screen's and LED's inside hardware from layout.json
 //   part = "clash"   only where cards overlap something: empty means everything fits
@@ -52,6 +52,17 @@ sd_x = 21;               // across the pin row
 sd_y = 24;               // along the pin row (9 pins: 3V GND CLK D0 CMD D3 D1 DAT2 DET)
 sd_standoff = 2.5;       // male header plastic between the breakout and the perfboard
 sock_w = 14; sock_l = 15; sock_h = 1.9;
+
+/* [74AHCT125 LED level shifter, DIP-14, master card only] */
+dip_l = 19.3;  dip_w = 6.35;  dip_h = 4.0;   // body; top of body 4.5 above the board with the seating standoff
+dip_row = 7.62;                              // pin rows, centre to centre
+dip_socket = 0;                              // 3 for a socket: 7.5 total, still under header_h
+dip_x0 = 9;                                  // along the card, from the USB end
+res_l = 6.3;   res_d = 2.5;                  // 330 ohm, 1/4 W axial, lying flat
+/* [LED chain connector, JST PH 3-pin side entry, master card only (estimated sizes)] */
+ph_w = 7.95;   ph_d = 7.6;   ph_h = 4.8;     // header housing: across the pins, depth, height
+ph_plug = 6;                                 // mated plug sticking out of the opening
+ph_x0 = 24;    ph_y0 = 17;                   // housing corner on the outer face; opens towards the USB end
 
 /* [Card] */
 card_l = 66;             // along the ESP32 (vertical when installed)
@@ -103,10 +114,40 @@ module sd_breakout() {
 
 // card, local frame: X along the ESP32 from its USB end, Y across from the back edge,
 // Z up from the perfboard's component face (towards the spine when installed)
-module card() {
+// 74AHCT125, local frame as the card: lies under the ESP32 between its header rows, long axis
+// along the card, clear of the SD breakout's pins (which come through further along)
+module level_shifter() {
+    y0 = (card_w - dip_w) / 2;
+    if (dip_socket > 0) color("#222") translate([dip_x0 - 1, y0 - 1.4, 0]) cube([dip_l + 2, dip_w + 2.8, dip_socket]);
+    translate([0, 0, dip_socket]) {
+        color("#2b2b2b") translate([dip_x0, y0, 0.5]) cube([dip_l, dip_w, dip_h - 0.5]);
+        for (i = [0:6], side = [-1, 1])                                            // legs
+            color("#c0c0c0") translate([dip_x0 + 1.84 + i * 2.54 - 0.25, card_w / 2 + side * dip_row / 2 - 0.25, 0])
+                cube([0.5, 0.5, 1.5]);
+    }
+    // 100 nF decoupling capacitor beside pin 14
+    color("#d4a020") translate([dip_x0 + 1.84, card_w / 2 + dip_row / 2 + 2, 0]) cylinder(d = 2.5, h = 4);
+    // 330 ohm data resistor from pin 3 (1Y) along the card, on the pin-1 side
+    color("#c4a484") translate([dip_x0 + 8, card_w / 2 - dip_row / 2 - 3, res_d / 2]) rotate([0, 90, 0])
+        cylinder(d = res_d, h = res_l);
+}
+
+// LED chain connector on the outer (solder) face, opening towards the USB end, with its plug
+// and a lead stub: the plug can be reached once the card is out, and the wire runs down the card
+module led_connector() {
+    translate([0, 0, -pcb_t]) mirror([0, 0, 1]) {
+        color("#f0f0f0") translate([ph_x0, ph_y0, 0]) cube([ph_d, ph_w, ph_h]);                  // header
+        color("#e8e8e8") translate([ph_x0 - ph_plug, ph_y0 + 0.3, 0.3]) cube([ph_plug, ph_w - 0.6, ph_h - 0.6]); // plug
+        color("#d02020") translate([ph_x0 - ph_plug, ph_y0 + ph_w / 2, ph_h / 2]) rotate([0, -90, 0])
+            cylinder(d = 4, h = 8);                                                                 // 3 wires
+    }
+}
+
+module card(master = false) {
     color("#c8a060") translate([0, 0, -pcb_t]) cube([card_l, card_w, pcb_t]);                     // perfboard
     color("#c8a060", 0.25) translate([0, 0, -pcb_t - solder_side]) cube([card_l, card_w, solder_side]);
     translate([usb_overhang, esp_y0, 0]) esp32();
+    if (master) { level_shifter(); led_connector(); }
     // SD breakout on the outer (solder) face, its pin row along the card. The pins come through
     // the perfboard between the ESP32's header rows, so the pin row is at the card's back edge
     translate([sd_x0, sd_y0, -pcb_t]) mirror([0, 0, 1]) translate([0, sd_x, 0]) rotate([0, 0, -90]) sd_breakout();
@@ -123,7 +164,7 @@ module place_left(bottom) { mirror([1, 0, 0]) place_right(bottom) children(); }
 
 module cards() {
     for (b = left_bottoms) place_left(b) card();
-    place_right(right_bottom) card();
+    place_right(right_bottom) card(master = true);   // node 1: on the +x side, nearest L0 (u -75, z 139)
 }
 
 // ---------- the column ----------
@@ -166,7 +207,7 @@ module outside() {   // anything beyond the skin's inner face, except through th
     }
 }
 
-if (part == "card") card();
+if (part == "card") card(master = true);
 else if (part == "column") {
     cards();
     color("#5a8", 0.8) power_board();

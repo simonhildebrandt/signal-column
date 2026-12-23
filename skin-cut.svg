@@ -2,28 +2,28 @@
 <!-- Signal Column skin, 1:1 mm, seen from the OUTSIDE face. Sheet 1 mm, 10 x mount Ø10.5 (M10 nipple), 12 x LED Ø6.3. Centred on 300 x 300 mm stock. Red = cut, blue = score on the outside face (front centre). -->
 <g id="cut">
 <rect x="40.720" y="75.000" width="218.561" height="150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="166.787" cy="170.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="106.550" cy="112.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="90.750" cy="195.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="128.275" cy="167.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="155.925" cy="106.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="207.275" cy="195.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="84.825" cy="147.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="203.325" cy="107.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="140.125" cy="207.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="212.213" cy="150.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="78.900" cy="118.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="106.550" cy="151.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="115.438" cy="194.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="169.750" cy="210.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="193.450" cy="168.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="221.100" cy="122.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="224.062" cy="87.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="186.537" cy="90.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="181.600" cy="111.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="179.625" cy="131.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="144.075" cy="137.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
-<circle cx="131.238" cy="91.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="170.738" cy="122.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="93.713" cy="122.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="90.750" cy="184.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="168.762" cy="186.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="136.175" cy="107.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="210.238" cy="193.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="132.225" cy="163.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="212.213" cy="99.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="130.250" cy="203.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="211.225" cy="137.000" r="5.250" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="75.938" cy="86.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="115.438" cy="89.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="194.438" cy="87.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="196.412" cy="160.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="188.512" cy="211.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="150.000" cy="214.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="145.062" cy="183.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="151.975" cy="157.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="126.300" cy="139.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="109.512" cy="162.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="114.450" cy="178.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
+<circle cx="103.588" cy="213.000" r="3.150" stroke="#ff0000" stroke-width="0.1" fill="none"/>
 </g>
 <g id="score">
 <line x1="150.000" y1="75.000" x2="150.000" y2="78.000" stroke="#0000ff" stroke-width="0.1" fill="none"/>

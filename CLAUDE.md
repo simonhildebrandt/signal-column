@@ -10,6 +10,8 @@ which describes the files and tools.
   template. After changing `end_cap.scad`, re-export the STLs (command in the README).
 - OpenSCAD is installed (Homebrew cask `openscad@snapshot`) at
   `/Applications/OpenSCAD.app/Contents/MacOS/OpenSCAD`. Use `--backend=manifold`.
+- PlatformIO is installed (Homebrew, `pio` on the PATH). The firmware is in `firmware/`; build
+  with `pio run` there (all nodes) or `pio run -e node1`.
 - The owner has programmed microcontrollers but has little circuit-design experience.
   Explain electronics in practical terms. They have no 3D printer, so printed parts go to a
   print service.

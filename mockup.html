@@ -1,4 +1,5 @@
 <title>Signal Column</title>
+<meta name="claude:search" content="An interactive 3D model of a desktop cyberpunk column: a cylinder of small TFT screens and RGB LEDs playing video. Orbit the column, switch video modes, and read the unwrapped layout map, module table and layout file below. Dark build-sheet look, like a hardware mock-up or product render.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,7 +193,7 @@ const SPAN = 2 * Math.PI * R * COVER;          // visible arc in mm
 const K = 4;                                    // canvas px per mm
 const CW = Math.round(SPAN * K), CH = H * K;
 const TYPES = Object.fromEntries(Object.entries(LAYOUT.modules).map(([k, m]) =>
-  [k, { name: m.name, ctrl: m.controller, res: m.resolution, active: m.active_mm, board: m.board_mm, round: !!m.round }]));
+  [k, { name: m.name, ctrl: m.controller, res: m.resolution, active: m.active_mm, board: m.board_mm, round: !!m.round, tab: m.tab_mm }]));
 const SCREENS = LAYOUT.screens.map(s => ({ id: s.id, t: s.module, u: s.u, z: s.z, rot: s.rot, node: s.node, cs: s.cs }));
 const LEDS = LAYOUT.leds.map(l => [l.u, l.z]);
 const NODES = [...new Set(SCREENS.map(s => s.node))].sort((a, b) => a - b);
@@ -519,6 +520,8 @@ SCREENS.forEach((s, i) => {
   if (T.round) {
     const pad = disc(bw * 0.4, 12, darkMetal); pad.position.z = -5.7; inner.add(pad);
     const board = disc(bw / 2, 1.6, pcbMat); board.position.z = 1.1; board.castShadow = true; inner.add(board);
+    if (T.tab) { const [tw, tl] = T.tab, th2 = bw / 2 + tl; const tab = new THREE.Mesh(new THREE.BoxGeometry(tw, th2, 1.6), pcbMat);
+      tab.position.set(0, -th2 / 2, 1.1); tab.castShadow = true; inner.add(tab); }
     const glass = disc(aw / 2 + 1.2, 1.2, glassMat); glass.position.z = 2.5; inner.add(glass);
   } else {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.8, bh * 0.8, 12), darkMetal); pad.position.z = -5.7; pad.castShadow = true; inner.add(pad);
@@ -688,6 +691,7 @@ function drawMap() {
     g.save(); g.translate(mx(sc.u), my(sc.z)); g.rotate(a);
     g.fillStyle = 'rgba(14,20,32,0.95)'; g.strokeStyle = NODE_COL[sc.node]; g.lineWidth = 1.5;
     if (T.round) {
+      if (T.tab) { const [tw, tl] = T.tab; g.fillRect(-tw / 2 * s, 0, tw * s, (T.board[0] / 2 + tl) * s); g.strokeRect(-tw / 2 * s, 0, tw * s, (T.board[0] / 2 + tl) * s); }
       g.beginPath(); g.arc(0, 0, T.board[0] / 2 * s, 0, 7); g.fill(); g.stroke();
       g.fillStyle = NODE_COL[sc.node] + '33'; g.beginPath(); g.arc(0, 0, T.active[0] / 2 * s, 0, 7); g.fill();
     } else {
