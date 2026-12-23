@@ -15,6 +15,6 @@ which describes the files and tools.
 - The owner has programmed microcontrollers but has little circuit-design experience.
   Explain electronics in practical terms. They have no 3D printer, so printed parts go to a
   print service.
-- Don't commit. The owner commits themselves.
+- Ask before committing or pushing. Do mention when a lot of work has built up uncommitted.
 - Keep `PROJECT.md` up to date: tick off steps, record decisions with their reasons, and add
   a dated line to the log.
